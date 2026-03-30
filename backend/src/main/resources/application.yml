@@ -1,0 +1,61 @@
+server:
+  port: 8080
+
+spring:
+  mongodb:
+    uri: mongodb://localhost:27017/oauth_tutorial
+  security:
+    oauth2:
+      client:
+        registration:
+          discord:
+            client-id: ${DISCORD_CLIENT_ID}
+            client-secret: ${DISCORD_CLIENT_SECRET}
+
+            # Spring Security 的魔法模板：{baseUrl} 會自動填入 http://localhost:8080
+            # 這個 URL 必須完全一致地填入 Discord Developer Portal 的 Redirects 欄位
+            # ❌ 常見錯誤：多一個斜線、少一個斜線、或 port 不對
+            redirect-uri: "{baseUrl}/login/oauth2/code/discord"
+
+            scope:
+              - identify   # 取得 id / username / avatar（最低需求）
+              - email      # 取得 email（使用者必須有驗證過的 Discord email）
+
+            authorization-grant-type: authorization_code
+            client-name: Discord
+
+        provider:
+          discord:
+            # Discord OAuth2 端點
+            authorization-uri: https://discord.com/oauth2/authorize
+            token-uri: https://discord.com/api/oauth2/token
+
+            # Spring Security 呼叫此端點取得使用者資料
+            user-info-uri: https://discord.com/api/users/@me
+
+            # Discord 回傳 JSON 中，哪個欄位作為 principal name
+            # Discord 的 "id" 是 Snowflake 字串，例如 "123456789012345678"
+            user-name-attribute: id
+
+app:
+  jwt:
+    # 必須是 Base64 編碼的隨機字串（至少 32 bytes = 256 bits）
+    # 產生方式: openssl rand -base64 32
+    # ❌ 常見錯誤：使用短字串或人類可讀的密碼，JJWT 會拋出 WeakKeyException
+    secret: ${JWT_SECRET}
+
+    # JWT 過期時間（毫秒）：24 小時 = 86400000ms
+    expiration-ms: 86400000
+
+  # 前端 URL，OAuth 成功後重導向到這裡
+  frontend-url: http://localhost:5173
+
+# Spring Boot 4 使用 Jackson 3（tools.jackson），LocalDateTime 預設序列化為 ISO 8601 字串，
+# 不需要額外設定 write-dates-as-timestamps（該屬性在 Jackson 3 中已不存在）。
+
+logging:
+  level:
+    org.springframework.security: DEBUG
+    org.springframework.security.oauth2: TRACE
+    org.springframework.data.mongodb: DEBUG
+    com.tutorial.oauth: DEBUG
